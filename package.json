@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "dev": "tsx server.ts --dev",
-    "build": "next build && npm run build:server",
+    "build": "next build --webpack && npm run build:server",
     "build:server": "esbuild server.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/server.js",
     "start": "node dist/server.js",
     "typecheck": "next typegen && tsc --noEmit && npm run typecheck -w @droply/signaling",

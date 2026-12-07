@@ -1,9 +1,11 @@
+// Plain JavaScript on purpose: hosts whose build servers can't load Next.js's native
+// compiler (Hostinger web/cloud hosting, older Linux) cannot compile a next.config.ts.
 import { networkInterfaces } from "node:os";
-import type { NextConfig } from "next";
 
 const development = process.env.NODE_ENV === "development";
-/** Set by Vercel during builds. server.ts does not run there. */
+/** Set by Vercel during builds. */
 const onVercel = Boolean(process.env.VERCEL);
+/** Set only when signaling runs on a separate host (Vercel, Hostinger web/cloud hosting). */
 const signalingUrl = process.env.NEXT_PUBLIC_SIGNALING_URL?.trim();
 
 if (onVercel && !signalingUrl) {
@@ -14,17 +16,18 @@ if (onVercel && !signalingUrl) {
 }
 
 /** This computer's LAN addresses, so a phone on the same Wi-Fi can use the dev server. */
-function lanAddresses(): string[] {
+function lanAddresses() {
   return Object.values(networkInterfaces()).flatMap((list) =>
     (list ?? []).filter((net) => net.family === "IPv4" && !net.internal).map((net) => net.address),
   );
 }
 
 /**
- * Content-Security-Policy for Vercel, where the signaling service runs elsewhere.
- * Everywhere else server.ts sets it per request (src/config/csp.ts); keep the two in step.
+ * Content-Security-Policy when signaling runs on another host. In the one-port setup
+ * server.ts sets it per request instead (src/config/csp.ts); keep the two in step.
+ * @param {string} signaling
  */
-function vercelCsp(signaling: string): string {
+function externalSignalingCsp(signaling) {
   const url = new URL(signaling);
   const secure = url.protocol === "https:" || url.protocol === "wss:";
   const sources = [`${secure ? "https" : "http"}://${url.host}`, `${secure ? "wss" : "ws"}://${url.host}`];
@@ -42,7 +45,8 @@ function vercelCsp(signaling: string): string {
   ].join("; ");
 }
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   allowedDevOrigins: lanAddresses(),
   poweredByHeader: false,
@@ -53,7 +57,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          ...(onVercel && signalingUrl ? [{ key: "Content-Security-Policy", value: vercelCsp(signalingUrl) }] : []),
+          ...(signalingUrl ? [{ key: "Content-Security-Policy", value: externalSignalingCsp(signalingUrl) }] : []),
           // Room links must not leak to other sites.
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },

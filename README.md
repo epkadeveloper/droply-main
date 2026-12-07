@@ -95,7 +95,7 @@ Every variable is explained in [.env.example](.env.example). `NEXT_PUBLIC_*` val
 
 ## Deployment
 
-Simplest: one Node.js service on any host that runs a long-lived process (Render, Railway, Fly.io, a VPS, Docker). To use Vercel, deploy the website there and the small signaling service (`services/signaling`) on Render or Railway, then set `NEXT_PUBLIC_SIGNALING_URL` on Vercel. TURN from a managed provider or coturn. Steps and troubleshooting: [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Simplest: one Node.js service on any host that runs a long-lived process (Render, Railway, Fly.io, a VPS, Docker). To use Vercel or Hostinger web/cloud hosting (no inbound WebSockets there), deploy the website there and the small signaling service (`services/signaling`) on Render or Railway, then set `NEXT_PUBLIC_SIGNALING_URL` on the website host. TURN from a managed provider or coturn. Steps and troubleshooting: [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## How the WebRTC transfer works
 
@@ -140,7 +140,8 @@ Designed for current Chrome, Edge, Firefox and Safari on Windows, macOS, Linux, 
 - Integrity relies on WebRTC's reliable encrypted transport plus chunk order and size checks; there is no whole-file checksum.
 - If a transfer is cancelled or fails, files held in browser storage are discarded. Files already written to disk stay.
 - Rooms are kept in the server's memory: run exactly one instance. A restart ends pending shares.
-- The one-port server needs a host that runs a long-lived Node.js process. On Vercel, signaling must run on a separate host.
+- The one-port server needs a host that runs a long-lived Node.js process and accepts WebSockets. On Vercel and Hostinger web/cloud hosting, signaling must run on a separate host.
+- Production builds use webpack (`next build --webpack`) so they also work on build servers with an old Linux (such as Hostinger's).
 - No offline or local-network-only mode. No service worker.
 - The Content-Security-Policy allows inline scripts, which Next.js static pages require.
 - No malware scanning.

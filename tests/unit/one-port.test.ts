@@ -51,9 +51,9 @@ describe("content security policy", () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
-  it("adds an external signaling service and development allowances when asked", () => {
-    const csp = contentSecurityPolicy({ dev: true, hosts: [], signalingUrl: "https://signal.example" });
-    expect(csp).toContain("https://signal.example wss://signal.example ws:");
+  it("adds development allowances only in development", () => {
+    const csp = contentSecurityPolicy({ dev: true, hosts: ["localhost:3000"] });
+    expect(csp).toContain("connect-src 'self' ws://localhost:3000 wss://localhost:3000 ws:;");
     expect(csp).toContain("'unsafe-eval'");
   });
 });

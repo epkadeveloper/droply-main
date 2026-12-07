@@ -54,11 +54,11 @@ const externalSignaling = process.env.NEXT_PUBLIC_SIGNALING_URL?.trim() || undef
 // The Next.js handler is registered first; Socket.IO, attached below, takes /socket.io/
 // and passes every other request on to it.
 const server = createServer((req, res) => {
-  // Own headers go on before Next.js starts sending the response.
-  res.setHeader(
-    "Content-Security-Policy",
-    contentSecurityPolicy({ dev, hosts: requestHosts(req, config.trustProxyHops), signalingUrl: externalSignaling }),
-  );
+  // Own headers go on before Next.js starts sending the response. With an external
+  // signaling service, next.config.mjs sends the policy instead.
+  if (!externalSignaling) {
+    res.setHeader("Content-Security-Policy", contentSecurityPolicy({ dev, hosts: requestHosts(req, config.trustProxyHops) }));
+  }
   handle(req, res).catch((error: unknown) => {
     console.error(error);
     if (!res.headersSent) {

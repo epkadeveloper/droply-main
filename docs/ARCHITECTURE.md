@@ -35,6 +35,6 @@ Sessions are plain classes exposing `subscribe` / `getSnapshot`, consumed with `
 ## Decisions
 
 - **No room HTTP API.** Rooms live only in the signaling process, and validation happens as part of the authorised, rate-limited join. A separate "does this room exist?" endpoint would mainly help someone guessing codes, so there is no `/api/rooms`.
-- **One port.** `server.ts` runs Next.js and the signaling service in one Node process, so the browser only ever talks to the site's own origin. This needs a host that runs a long-lived Node process; rooms are held in that process's memory. For Vercel, `services/signaling` runs on its own host and the website points at it with `NEXT_PUBLIC_SIGNALING_URL` (Vercel cannot guarantee that both peers reach the same in-memory instance).
+- **One port.** `server.ts` runs Next.js and the signaling service in one Node process, so the browser only ever talks to the site's own origin. This needs a host that runs a long-lived Node process; rooms are held in that process's memory. For Vercel or Hostinger web/cloud hosting, `services/signaling` runs on its own host and the website points at it with `NEXT_PUBLIC_SIGNALING_URL` (Vercel cannot guarantee that both peers reach the same in-memory instance; Hostinger's shared plans refuse inbound WebSockets).
 - **npm workspaces** give one lockfile; the signaling build bundles the shared protocol.
 - **No database.** All room state is temporary.

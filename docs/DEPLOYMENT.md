@@ -2,7 +2,7 @@
 
 DROPly is **one Node.js service on one port**: `server.ts` serves the web app and the signaling WebSocket (`/socket.io/`) together. Deploy it anywhere that runs a long-lived Node process — Render, Railway, Fly.io, a VPS or Docker. Deploy over HTTPS only.
 
-Serverless hosts such as Vercel or Netlify cannot run the one-port server. To use Vercel, see section 3: website on Vercel, signaling elsewhere.
+Vercel, Netlify and Hostinger's Business/Cloud hosting cannot run the one-port server's WebSocket. To use them, see section 3: website there, signaling elsewhere.
 
 Example domain: `https://droply.example`.
 
@@ -48,29 +48,35 @@ location / {
 
 `proxy_set_header Host $host` matters: the WebSocket origin check compares the page's origin with the host the request was addressed to. Add TLS (for example with Certbot); the browser then uses `wss://` automatically.
 
-## 3. Vercel for the website + separate signaling
+## 3. Website on Vercel or Hostinger + separate signaling
 
-Vercel cannot run `server.ts`, and its WebSocket support does not fit DROPly's signaling: rooms live in one process's memory, and Vercel can send the sender and receiver to different function instances and closes connections at the function's maximum duration. So on Vercel you deploy **two** things: the website on Vercel and the small signaling service (`services/signaling`) on Render, Railway or a VPS.
+Some hosts cannot run the signaling WebSocket:
 
-**a. Signaling service on Render** (Railway is the same idea)
+- **Vercel** cannot run `server.ts`, and its WebSocket support does not fit DROPly: rooms live in one process's memory, Vercel can send the sender and receiver to different function instances, and it closes connections at the function's maximum duration.
+- **Hostinger Business and Cloud hosting** (Node.js Web Apps) do not accept inbound WebSocket connections and stop requests after 120 seconds. (A Hostinger **VPS** has no such limits: use sections 1 and 2 there.)
 
-1. New → Web Service → connect the GitHub repository. Root directory: the repository root.
+On these hosts you deploy **two** things: the website on Vercel or Hostinger, and the small signaling service (`services/signaling`) on Render, Railway or a VPS. The browser connects to the signaling service directly, so the website host never handles a WebSocket.
+
+**a. Signaling service on Render** (Railway is the same idea). Do this first.
+
+1. New → Web Service → connect the GitHub repository. Root directory: leave empty (the repository root).
 2. Build command: `npm ci --include=dev && npm run build -w @droply/signaling`
 3. Start command: `npm run start -w @droply/signaling`
 4. Health check path: `/health`
-5. Environment:
+5. Environment, with your website's address in `ALLOWED_ORIGINS`:
 
 ```
+NODE_VERSION=22
 NODE_ENV=production
-ALLOWED_ORIGINS=https://droply.vercel.app
+ALLOWED_ORIGINS=https://your-site.example
 TRUST_PROXY_HOPS=1
 ```
 
-`ALLOWED_ORIGINS` must be your Vercel address exactly (scheme and host, no trailing slash). Add your custom domain too, comma separated. Vercel preview URLs are not allowed unless you list them. Note the service URL Render gives you, for example `https://droply-signal.onrender.com`.
+`ALLOWED_ORIGINS` must match the website address exactly (scheme and host, no trailing slash). List every address people will use, comma separated, for example the temporary `*.hostingersite.com` or `*.vercel.app` address **and** your own domain, with and without `www` if you serve both. Note the service URL Render gives you, for example `https://droply-signal.onrender.com`, and check that `https://droply-signal.onrender.com/health` shows `"status":"ok"`.
 
 **b. Website on Vercel**
 
-1. Add New → Project → import the same repository. Framework: Next.js. `vercel.json` already sets the build command to `next build`.
+1. Add New → Project → import the same repository. Root directory: the repository root (not `services/signaling`). Framework: Next.js. `vercel.json` already sets the build command.
 2. Environment variables (Production, and Preview if you use previews):
 
 ```
@@ -78,11 +84,28 @@ NEXT_PUBLIC_SIGNALING_URL=https://droply-signal.onrender.com
 NEXT_PUBLIC_APP_URL=https://droply.vercel.app
 ```
 
-3. Deploy. The build stops with a clear message if `NEXT_PUBLIC_SIGNALING_URL` is missing. After changing either value, redeploy (they are fixed at build time).
+3. Deploy. The build stops with a clear message if `NEXT_PUBLIC_SIGNALING_URL` is missing.
 
-On Vercel, `next.config.ts` sends the Content-Security-Policy, allowing WebSockets only to the signaling address.
+**c. Website on Hostinger (Business or Cloud hosting)**
 
-Free hosting tiers that sleep (Render's free plan) take up to about a minute to wake: the first visitor after a quiet period may see "Can't reach the connection service" and should retry. A paid instance avoids this. Run exactly one signaling instance.
+1. hPanel → Websites → Add Website → Node.js Web App → connect the GitHub repository (or upload a .zip without `node_modules`).
+2. Build settings: Framework **Next.js**, Node version **22.x**, root directory the repository root, build script `build`, output directory `.next`.
+3. Environment variables (add them **before** the first build):
+
+```
+NEXT_PUBLIC_SIGNALING_URL=https://droply-signal.onrender.com
+NEXT_PUBLIC_APP_URL=https://your-site.hostingersite.com
+```
+
+4. Deploy.
+
+Hostinger's build servers cannot load Next.js's native compiler. That is why the project builds with webpack (`next build --webpack`) and keeps its Next.js config in plain JavaScript (`next.config.mjs`). Warnings such as `GLIBC_2.29 not found` followed by `Using cached swc package @next/swc-wasm-nodejs` are expected; the build continues with the slower WebAssembly compiler.
+
+**For both**
+
+- After changing `NEXT_PUBLIC_*` values, redeploy: they are fixed at build time.
+- With `NEXT_PUBLIC_SIGNALING_URL` set, `next.config.mjs` sends the Content-Security-Policy, allowing WebSockets only to the signaling address.
+- Free tiers that sleep (Render's free plan) take up to about a minute to wake: the first visitor after a quiet period may see "Can't reach the connection service" and should retry. A paid instance avoids this. Run exactly one signaling instance.
 
 ## 4. TURN
 
@@ -123,7 +146,7 @@ The signaling service is not file storage and needs very little bandwidth.
 
 ## After deploying
 
-1. `curl https://droply.example/api/health` (Vercel setup: also `curl https://droply-signal.onrender.com/health`).
+1. `curl https://droply.example/api/health` (with separate signaling: also `curl https://droply-signal.onrender.com/health`).
 2. Transfer a file between two networks (Wi-Fi to mobile data).
 3. To prove TURN works, test your TURN URL and credentials with the WebRTC "Trickle ICE" sample and look for `relay` candidates.
 
@@ -131,9 +154,10 @@ The signaling service is not file storage and needs very little bandwidth.
 
 | Symptom | Check |
 | --- | --- |
-| "Can't reach the connection service" | One port: started with `npm start` (not `next start`), the proxy forwards `Upgrade` and keeps `Host`, `NEXT_PUBLIC_SIGNALING_URL` is unset. Vercel: `NEXT_PUBLIC_SIGNALING_URL` set and redeployed, the Vercel address is in the signaling service's `ALLOWED_ORIGINS`, the signaling service is awake (`/health`) |
+| "Can't reach the connection service" | One port: started with `npm start` (not `next start`), the proxy forwards `Upgrade` and keeps `Host`, `NEXT_PUBLIC_SIGNALING_URL` is unset. Vercel or Hostinger: `NEXT_PUBLIC_SIGNALING_URL` set and redeployed, the website address is in the signaling service's `ALLOWED_ORIGINS`, the signaling service is awake (`/health`) |
 | WebSocket 400/403 | Origin mismatch: the proxy rewrites `Host` (set `proxy_set_header Host $host`, or use `TRUST_PROXY_HOPS` with `X-Forwarded-Host`), or does not forward `Upgrade` |
 | "Too many attempts" for many users | `TRUST_PROXY_HOPS` |
 | Works on one Wi-Fi only | TURN missing, ports closed or wrong secret |
+| Build fails at `next.config` with `GLIBC` or `Cannot find module ... next.config` | Use this version: `next.config.mjs` and `next build --webpack` (old Linux build servers such as Hostinger's) |
 | "Port 3000 is already in use" | Another program uses the port; stop it or set `PORT` |
 | Service exits at start | Read the message: usually TURN credentials missing |
