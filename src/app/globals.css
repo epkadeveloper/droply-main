@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #fbfbfe;
+  --surface: #ffffff;
+  --subtle: #f2f2f9;
+  --ink: #17172a;
+  --muted: #5b5b73;
+  --line: #e4e4ef;
+  --accent: #5546e8;
+  --accent-strong: #4536d1;
+  --accent-contrast: #ffffff;
+  --accent-soft: #eeecff;
+  --success: #117a4b;
+  --success-soft: #e4f6ed;
+  --warning: #c27803;
+  --danger: #c0283d;
+  --danger-soft: #fdecef;
+  --shadow: 0 1px 2px rgb(23 23 42 / 0.04), 0 12px 32px -12px rgb(60 50 140 / 0.16);
+  color-scheme: light;
+}
+
+:root.dark {
+  --bg: #0d0d16;
+  --surface: #151522;
+  --subtle: #1e1e2f;
+  --ink: #ececf6;
+  --muted: #a3a3bd;
+  --line: #2b2b40;
+  --accent: #9d92ff;
+  --accent-strong: #b3aaff;
+  --accent-contrast: #12102b;
+  --accent-soft: #24213f;
+  --success: #4fd39a;
+  --success-soft: #12301f;
+  --warning: #e8a33d;
+  --danger: #ff8a9a;
+  --danger-soft: #361923;
+  --shadow: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --shadow-soft: var(--shadow);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  background: radial-gradient(60rem 28rem at 50% -8rem, var(--accent-soft), transparent 70%) no-repeat, var(--bg);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.progress-fill {
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  transition: width 0.25s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
