@@ -2,7 +2,7 @@
 
 DROPly is **one Node.js service on one port**: `server.ts` serves the web app and the signaling WebSocket (`/socket.io/`) together. Deploy it anywhere that runs a long-lived Node process — Render, Railway, Fly.io, a VPS or Docker. Deploy over HTTPS only.
 
-Serverless hosts such as Vercel or Netlify cannot run it: they do not keep WebSocket connections or in-memory rooms alive.
+Serverless hosts such as Vercel or Netlify cannot run the one-port server. To use Vercel, see section 3: website on Vercel, signaling elsewhere.
 
 Example domain: `https://droply.example`.
 
@@ -48,9 +48,41 @@ location / {
 
 `proxy_set_header Host $host` matters: the WebSocket origin check compares the page's origin with the host the request was addressed to. Add TLS (for example with Certbot); the browser then uses `wss://` automatically.
 
-## 3. Split deployment (optional)
+## 3. Vercel for the website + separate signaling
 
-To run signaling on its own host instead, start `services/signaling` (`npm run build -w @droply/signaling`, then `npm run start -w @droply/signaling`) with `ALLOWED_ORIGINS=https://droply.example`, and build the web app with `NEXT_PUBLIC_SIGNALING_URL=https://signal.droply.example`. The one-port server still serves the web app.
+Vercel cannot run `server.ts`, and its WebSocket support does not fit DROPly's signaling: rooms live in one process's memory, and Vercel can send the sender and receiver to different function instances and closes connections at the function's maximum duration. So on Vercel you deploy **two** things: the website on Vercel and the small signaling service (`services/signaling`) on Render, Railway or a VPS.
+
+**a. Signaling service on Render** (Railway is the same idea)
+
+1. New → Web Service → connect the GitHub repository. Root directory: the repository root.
+2. Build command: `npm ci --include=dev && npm run build -w @droply/signaling`
+3. Start command: `npm run start -w @droply/signaling`
+4. Health check path: `/health`
+5. Environment:
+
+```
+NODE_ENV=production
+ALLOWED_ORIGINS=https://droply.vercel.app
+TRUST_PROXY_HOPS=1
+```
+
+`ALLOWED_ORIGINS` must be your Vercel address exactly (scheme and host, no trailing slash). Add your custom domain too, comma separated. Vercel preview URLs are not allowed unless you list them. Note the service URL Render gives you, for example `https://droply-signal.onrender.com`.
+
+**b. Website on Vercel**
+
+1. Add New → Project → import the same repository. Framework: Next.js. `vercel.json` already sets the build command to `next build`.
+2. Environment variables (Production, and Preview if you use previews):
+
+```
+NEXT_PUBLIC_SIGNALING_URL=https://droply-signal.onrender.com
+NEXT_PUBLIC_APP_URL=https://droply.vercel.app
+```
+
+3. Deploy. The build stops with a clear message if `NEXT_PUBLIC_SIGNALING_URL` is missing. After changing either value, redeploy (they are fixed at build time).
+
+On Vercel, `next.config.ts` sends the Content-Security-Policy, allowing WebSockets only to the signaling address.
+
+Free hosting tiers that sleep (Render's free plan) take up to about a minute to wake: the first visitor after a quiet period may see "Can't reach the connection service" and should retry. A paid instance avoids this. Run exactly one signaling instance.
 
 ## 4. TURN
 
@@ -91,7 +123,7 @@ The signaling service is not file storage and needs very little bandwidth.
 
 ## After deploying
 
-1. `curl https://droply.example/api/health`.
+1. `curl https://droply.example/api/health` (Vercel setup: also `curl https://droply-signal.onrender.com/health`).
 2. Transfer a file between two networks (Wi-Fi to mobile data).
 3. To prove TURN works, test your TURN URL and credentials with the WebRTC "Trickle ICE" sample and look for `relay` candidates.
 
@@ -99,7 +131,7 @@ The signaling service is not file storage and needs very little bandwidth.
 
 | Symptom | Check |
 | --- | --- |
-| "Can't reach the connection service" | Started with `npm start` (not `next start`); the proxy forwards `Upgrade` and keeps the `Host` header; `NEXT_PUBLIC_SIGNALING_URL` is unset |
+| "Can't reach the connection service" | One port: started with `npm start` (not `next start`), the proxy forwards `Upgrade` and keeps `Host`, `NEXT_PUBLIC_SIGNALING_URL` is unset. Vercel: `NEXT_PUBLIC_SIGNALING_URL` set and redeployed, the Vercel address is in the signaling service's `ALLOWED_ORIGINS`, the signaling service is awake (`/health`) |
 | WebSocket 400/403 | Origin mismatch: the proxy rewrites `Host` (set `proxy_set_header Host $host`, or use `TRUST_PROXY_HOPS` with `X-Forwarded-Host`), or does not forward `Upgrade` |
 | "Too many attempts" for many users | `TRUST_PROXY_HOPS` |
 | Works on one Wi-Fi only | TURN missing, ports closed or wrong secret |
